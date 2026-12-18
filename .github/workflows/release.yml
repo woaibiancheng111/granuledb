@@ -121,7 +121,7 @@ jobs:
           pathlib.Path("RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
           print(notes)
           PY
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           body_path: RELEASE_NOTES.md
           files: dist/*
