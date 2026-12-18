@@ -26,6 +26,15 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macOS-latest]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        exclude:
+          # ``ubuntu-latest`` moved to 24.04/26.04, whose toolchains no longer publish a
+          # Python 3.9 build for ``setup-python``. The floor still gets tested on Linux
+          # -- through the pinned 22.04 runner added below -- just not on the newest image.
+          - os: ubuntu-latest
+            python: "3.9"
+        include:
+          - os: ubuntu-22.04
+            python: "3.9"
     steps:
       - uses: actions/checkout@v4
 
@@ -71,9 +80,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: The package imports nothing outside the standard library
+        # ``PYTHONPATH=src`` rather than ``pip install -e .`` on purpose: this job must
+        # import the package with nothing installed but the interpreter itself, so an
+        # accidental third-party import cannot be resolved and quietly pass.
+        env:
+          PYTHONPATH: src
         run: |
           python - <<'PY'
-          import sys, sysconfig, pathlib, re
+          import sys, pathlib
           import ast
 
           src = pathlib.Path("src/granuledb")

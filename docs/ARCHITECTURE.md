@@ -63,17 +63,22 @@ Each block holds up to `block_points` (default 1024) consecutive samples for one
 is compressed with the scheme from Facebook's Gorilla paper:
 
 * **Timestamps** are delta-of-delta encoded with variable-length buckets
-  (`0` → 1 bit, `10` → 9 bits, `110` → 12 bits, `1110` → 16 bits, `1111` → 36 bits).
+  (`0` → 1 bit, `10` → 9 bits, `110` → 12 bits, `1110` → 16 bits, `11110` → 37 bits,
+  `11111` → 69 bits). Two wide escapes rather than one, because nanosecond resolution makes
+  a 32-bit delta-of-delta a ±2.147-second window — narrower than real scrape jitter.
   Scraped every 15 s with ns precision, the second difference is almost always zero, so a
   timestamp costs **~1 bit**, not 64.
 * **Values** are XORed with the previous value. Identical values cost 1 bit; a changed
   value records only the meaningful bits between the leading and trailing runs of zeros,
   and reuses the previous window whenever it still fits.
 
-That is the whole trick behind the headline number: **a counter scraped every 15 s costs
-well under 1 bit/point**, so a 100 million-point year of metrics fits comfortably in a
-couple of megabytes. The exact ratio depends on the series (a sine wave is more expensive
-than a counter); `benchmarks/bench.py` measures it rather than asserting it.
+That is the whole trick behind the headline number. The **timestamp** of a counter scraped
+every 15 s costs about 1 bit; the **value** is what the rest of the budget goes to. Measured
+end to end, a Prometheus-style counter costs **14.8 bits/point** including record framing,
+which is what the README table reports — so 100 million points fit in about 185 MB, and the
+same data in SQLite rows takes 19.5 GB. The ratio depends entirely on the series (a constant
+is 4.4 bits, a noisy gauge 60); `benchmarks/bench.py --shapes` measures every shape rather
+than quoting the best one.
 
 Blocks are immutable once written, which makes reads trivially parallel and makes the
 last-writer-wins rule for duplicate timestamps a matter of block *order*, not mutation.

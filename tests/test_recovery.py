@@ -557,3 +557,190 @@ def test_compact_after_recovery_is_clean(
         assert reopening.verify().ok is True
     finally:
         reopening.close()
+
+
+# ---------------------------------------------------------------------------
+# damaged records: ``verify`` reports, it never raises
+# ---------------------------------------------------------------------------
+
+
+def build_raw_store(
+    directory: pathlib.Path,
+    records: List[Tuple[int, bytes]],
+    *,
+    name: str = "raw.granule",
+) -> pathlib.Path:
+    """Write a store file from explicit ``(record_type, payload)`` pairs.
+
+    Going through :mod:`granuledb.format` directly is the only way to produce
+    records a correct writer would never emit, such as a BLOCK for a series
+    that does not exist.
+    """
+    body = bytearray(fmt.pack_header(created_ns=1, flags=0, record_count_hint=len(records)))
+    body += fmt.pack_record(int(fmt.RecordType.SCHEMA), fmt.pack_schema_payload(block_points=8))
+    for rec_type, payload in records:
+        body += fmt.pack_record(rec_type, payload)
+    path = directory / name
+    path.write_bytes(bytes(body))
+    return path
+
+
+def raw_block_payload(
+    series_id: int, min_ts: int, max_ts: int, count: int, encoded: bytes
+) -> bytes:
+    """A BLOCK payload carrying a declared ``count`` the block itself denies."""
+    return struct.pack("<QqqII", series_id, min_ts, max_ts, count, len(encoded)) + encoded
+
+
+def test_block_for_an_unknown_series_is_reported(tmp_path: pathlib.Path) -> None:
+    """A BLOCK whose series id was never declared fails verification, not open."""
+    from granuledb import gorilla
+
+    encoded = gorilla.encode_block([1, 2, 3], [1.0, 2.0, 3.0])
+    path = build_raw_store(
+        tmp_path,
+        [(int(fmt.RecordType.BLOCK), fmt.pack_block_payload(99, 1, 3, encoded))],
+    )
+    store = Store.open(path, readonly=True)
+    try:
+        report = store.verify(deep=True)
+        assert report.ok is False
+        assert any("unknown series 99" in error for error in report.errors), report.errors
+    finally:
+        store.close()
+
+
+def test_empty_delete_range_is_reported(tmp_path: pathlib.Path) -> None:
+    """A DELETE whose range is empty cannot hide anything and is flagged."""
+    path = build_raw_store(
+        tmp_path,
+        [
+            (int(fmt.RecordType.SERIES), fmt.pack_series_payload(1, "m")),
+            (int(fmt.RecordType.DELETE), fmt.pack_delete_payload(1, 10, 10, 0)),
+        ],
+    )
+    store = Store.open(path, readonly=True)
+    try:
+        report = store.verify()
+        assert report.ok is False
+        assert any("empty range" in error for error in report.errors), report.errors
+    finally:
+        store.close()
+
+
+def test_undecodable_block_payload_is_reported(tmp_path: pathlib.Path) -> None:
+    """A BLOCK whose encoded bytes cannot be decoded is an error, not a crash."""
+    path = build_raw_store(
+        tmp_path,
+        [
+            (int(fmt.RecordType.SERIES), fmt.pack_series_payload(1, "m")),
+            (int(fmt.RecordType.BLOCK), raw_block_payload(1, 1, 1, 1, b"\x01\x02")),
+        ],
+    )
+    store = Store.open(path, readonly=True)
+    try:
+        report = store.verify(deep=True)
+        assert report.ok is False
+        assert any("record at offset" in error for error in report.errors), report.errors
+    finally:
+        store.close()
+
+
+def test_block_timestamps_outside_the_recorded_bounds_are_reported(
+    tmp_path: pathlib.Path,
+) -> None:
+    """The recorded ``[min, max]`` must agree with the decoded timestamps."""
+    from granuledb import gorilla
+
+    encoded = gorilla.encode_block([100, 200], [1.0, 2.0])
+    path = build_raw_store(
+        tmp_path,
+        [
+            (int(fmt.RecordType.SERIES), fmt.pack_series_payload(1, "m")),
+            (int(fmt.RecordType.BLOCK), raw_block_payload(1, 0, 5, 2, encoded)),
+        ],
+    )
+    store = Store.open(path, readonly=True)
+    try:
+        report = store.verify(deep=True)
+        assert report.ok is False
+        assert any("outside the recorded" in error for error in report.errors), report.errors
+    finally:
+        store.close()
+
+
+def test_declared_count_mismatch_needs_deep_verification(tmp_path: pathlib.Path) -> None:
+    """Only a deep pass decodes blocks, so only it can catch a lying count."""
+    from granuledb import gorilla
+
+    encoded = gorilla.encode_block([100, 200], [1.0, 2.0])
+    path = build_raw_store(
+        tmp_path,
+        [
+            (int(fmt.RecordType.SERIES), fmt.pack_series_payload(1, "m")),
+            (int(fmt.RecordType.BLOCK), raw_block_payload(1, 100, 200, 3, encoded)),
+        ],
+    )
+    store = Store.open(path, readonly=True)
+    try:
+        deep = store.verify(deep=True)
+        assert deep.ok is False
+        assert any("declared 3 points, decoded 2" in error for error in deep.errors), deep.errors
+        shallow = store.verify(deep=False)
+        assert shallow.ok is True
+    finally:
+        store.close()
+
+
+def test_header_damage_after_open_reports_instead_of_raising(tmp_path: pathlib.Path) -> None:
+    """A header that rots under an open store is reported, not raised."""
+    path = build_store(tmp_path)
+    store = Store.open(path)
+    try:
+        damaged = bytearray(path.read_bytes())
+        damaged[fmt.HEADER_CRC_OFFSET] ^= 0xFF
+        path.write_bytes(bytes(damaged))
+        report = store.verify()
+        assert report.ok is False
+        assert report.header_ok is False
+        assert any(error.startswith("header:") for error in report.errors), report.errors
+    finally:
+        store.close()
+
+
+def test_records_appended_behind_the_index_are_reported(tmp_path: pathlib.Path) -> None:
+    """A writer that has not replayed the tail sees fewer records than the file."""
+    path = tmp_path / "store.granule"
+    store = Store.open(path, block_points=8)
+    try:
+        store.append("m", [1, 2, 3], [1.0, 2.0, 3.0])
+        store.flush()
+        extra = fmt.pack_record(int(fmt.RecordType.SERIES), fmt.pack_series_payload(2, "zzz"))
+        with open(path, "ab") as handle:
+            handle.write(extra)
+        report = store.verify(deep=False)
+        assert report.ok is False
+        assert any("series count mismatch" in error for error in report.errors), report.errors
+        assert any("appended since the last refresh" in note for note in report.repairs), (
+            report.repairs
+        )
+    finally:
+        store.close()
+
+
+def test_index_past_the_readable_end_is_reported(tmp_path: pathlib.Path) -> None:
+    """A file shorter than the index claims is reported, not raised."""
+    path = build_store(tmp_path)
+    store = Store.open(path, block_points=8)
+    try:
+        assert store.stats().points == 90
+        raw = path.read_bytes()
+        cut = len(raw) - 20
+        path.write_bytes(raw[:cut])
+        report = store.verify(deep=False)
+        assert report.ok is False
+        assert any(
+            "index extends past the last readable record" in error for error in report.errors
+        ), report.errors
+    finally:
+        store.close()

@@ -68,5 +68,9 @@ desktop.ini
 # --- misc -------------------------------------------------------------------------------
 *.log
 *.tmp
+# Scratch files written mid-session by tooling and agents; a leading dot keeps them out of
+# directory listings but does not keep them out of git, so name the pattern explicitly.
+*.tmp_*
+.tmp_*
 .env
 docs/_build/

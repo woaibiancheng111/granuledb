@@ -162,11 +162,11 @@ stderr.
 
 ```
 $ granule query db.granule cpu --start 2024-01-02T03:04:05Z --end 2024-01-02T04:04:05Z --step 1m
-╭───────────────────┬──────┬────────┬──────────────────────┬──────────────────────╮
-│ SERIES            │ LAST │ POINTS │ MIN TS               │ MAX TS               │
-├───────────────────┼──────┼────────┼──────────────────────┼──────────────────────┤
-│ cpu{host="web-1"} │   17 │     61 │ 2024-01-02T03:04:05Z │ 2024-01-02T04:04:05Z │
-╰───────────────────┴──────┴────────┴──────────────────────┴──────────────────────╯
+╭───────────────────┬───────┬────────┬──────────────────────┬──────────────────────╮
+│ SERIES            │  LAST │ POINTS │ MIN TS               │ MAX TS               │
+├───────────────────┼───────┼────────┼──────────────────────┼──────────────────────┤
+│ cpu{host="web-1"} │ 2.938 │     61 │ 2024-01-02T03:04:05Z │ 2024-01-02T04:04:05Z │
+╰───────────────────┴───────┴────────┴──────────────────────┴──────────────────────╯
 ```
 
 `LAST` is the value at the last grid instant, `POINTS` the number of grid instants with
@@ -179,11 +179,12 @@ the document is always strict JSON.
 
 ```json
 {"expr": "cpu", "start": 1704164645000000000, "end": 1704164765000000000,
- "step": 30000000000, "warnings": [],
+ "step": 60000000000, "warnings": [],
  "series": [{"name": "cpu{host=\"web-1\"}", "metric": "cpu",
              "labels": {"host": "web-1"},
-             "points": [{"ts": 1704164645000000000, "value": 1.2},
-                        {"ts": 1704164675000000000, "value": 2.0}]}]}
+             "points": [{"ts": 1704164645000000000, "value": 2.0},
+                        {"ts": 1704164705000000000, "value": 13.25},
+                        {"ts": 1704164765000000000, "value": 9.5}]}]}
 ```
 
 ### `--format csv`
@@ -192,8 +193,9 @@ Long format, always this header, one row per point, `\n` line endings:
 
 ```csv
 series,ts,value
-"cpu{host=""web-1""}",1704164645000000000,1.2
-"cpu{host=""web-1""}",1704164675000000000,2
+"cpu{host=""web-1""}",1704164645000000000,2
+"cpu{host=""web-1""}",1704164705000000000,13.25
+"cpu{host=""web-1""}",1704164765000000000,9.5
 ```
 
 `ts` is integer nanoseconds. Values go through `fmt_value`, so `2.0` prints as `2`.
@@ -201,8 +203,8 @@ series,ts,value
 ### `--format chart` / `sparkline`
 
 ```
-$ granule query db.granule cpu --start ... --end ... --step 1m --format sparkline
-cpu{host="web-1"}  ▁▂▂▁▂▃▂▂▃▂▃▃▂▃▄▂▃▄▃▃▄▃▄▄▃▄▅▃▄▅▄▅▅▄▅▆▄▅▆▅▅▆▅▆▆▅▆▇▅▆▇▆▆▇▆▇▇▆▇█
+$ granule query db.granule cpu --start 2024-01-02T03:04:05Z --end 2024-01-02T04:04:05Z --step 1m --format sparkline
+cpu{host="web-1"}  ▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▃▁█▆▂
 ```
 
 `sparkline` prints one line per series. `chart` plots the **first** series with
@@ -220,7 +222,7 @@ $ granule series db.granule --format table
 ╭──────────────────────────────┬────────┬────────┬─────────┬──────────────────────┬──────────────────────╮
 │ SERIES                       │ POINTS │ BLOCKS │    SIZE │ MIN TS               │ MAX TS               │
 ├──────────────────────────────┼────────┼────────┼─────────┼──────────────────────┼──────────────────────┤
-│ cpu{host="web-1"}            │    240 │      1 │   2 KiB │ 2024-01-02T03:04:05Z │ 2024-01-02T04:03:50Z │
+│ cpu{host="web-1"}            │    240 │      1 │ 1.8 KiB │ 2024-01-02T03:04:05Z │ 2024-01-02T04:03:50Z │
 │ mem_used_ratio{host="web-1"} │    240 │      1 │ 1.8 KiB │ 2024-01-02T03:04:05Z │ 2024-01-02T04:03:50Z │
 ╰──────────────────────────────┴────────┴────────┴─────────┴──────────────────────┴──────────────────────╯
 2 series
@@ -230,7 +232,10 @@ JSON form is `SeriesMeta.to_dict()`:
 
 ```json
 [{"name": "cpu{host=\"web-1\"}", "metric": "cpu", "labels": {"host": "web-1"},
-  "points": 240, "blocks": 1, "size_bytes": 2094,
+  "points": 240, "blocks": 1, "size_bytes": 1826,
+  "min_ts": 1704164645000000000, "max_ts": 1704168230000000000},
+ {"name": "mem_used_ratio{host=\"web-1\"}", "metric": "mem_used_ratio",
+  "labels": {"host": "web-1"}, "points": 240, "blocks": 1, "size_bytes": 1872,
   "min_ts": 1704164645000000000, "max_ts": 1704168230000000000}]
 ```
 
@@ -241,22 +246,22 @@ Empty store: `(no series)` in table format, `[]` in JSON. Both exit `0`.
 One-screen store summary. Reads readonly and does not grow the file.
 
 ```
-$ granule stats demo.granule
-granule stats  demo.granule
+$ granule stats db.granule
+granule stats  db.granule
 ╭────────────┬──────────────────────────────╮
 │ FIELD      │ VALUE                        │
 ├────────────┼──────────────────────────────┤
-│ path       │ demo.granule                 │
+│ path       │ db.granule                   │
 │ format     │ v1                           │
-│ created    │ 2026-12-18T14:38:32.6340899Z │
-│ size       │ 4 KiB                        │
+│ created    │ 2026-12-18T15:10:24.6637817Z │
+│ size       │ 3.8 KiB                      │
 │ series     │ 2                            │
 │ blocks     │ 2                            │
-│ records    │ 8                            │
+│ records    │ 7                            │
 │ points     │ 480                          │
 │ deleted    │ 0                            │
 │ span       │ 59m45s                       │
-│ bits/point │ 68.37                        │
+│ bits/point │ 64.33                        │
 │ lock       │ reader                       │
 ╰────────────┴──────────────────────────────╯
 ```
@@ -268,10 +273,10 @@ granule stats  demo.granule
 `--json` prints `StoreStats.to_dict()`:
 
 ```json
-{"path": "demo.granule", "format_version": 1, "created_ns": 1797604526810061100,
- "series_count": 3, "block_count": 3, "record_count": 10, "points": 482,
- "size_bytes": 4226, "min_ts": 1704164645000000000,
- "max_ts": 1704186015000000000, "deleted_points": 0, "lock_state": "reader"}
+{"path": "db.granule", "format_version": 1, "created_ns": 1797606624663781700,
+ "series_count": 2, "block_count": 2, "record_count": 7, "points": 480,
+ "size_bytes": 3860, "min_ts": 1704164645000000000,
+ "max_ts": 1704168230000000000, "deleted_points": 0, "lock_state": "reader"}
 ```
 
 ## `granule verify PATH [--shallow] [--json]`
@@ -280,12 +285,12 @@ Re-read every record, decode every block, check every checksum. `--shallow` skip
 decoding and only walks record headers. **Exits `3` when it finds corruption.**
 
 ```
-$ granule verify demo.granule
-demo.granule  ok  1.5ms
+$ granule verify db.granule
+db.granule  ok  1.0ms
 ╭─────────┬───────╮
 │ FIELD   │ VALUE │
 ├─────────┼───────┤
-│ records │ 8     │
+│ records │ 7     │
 │ series  │ 2     │
 │ blocks  │ 2     │
 │ points  │ 480   │
