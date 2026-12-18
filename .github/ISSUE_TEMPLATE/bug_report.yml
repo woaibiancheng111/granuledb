@@ -1,0 +1,58 @@
+name: Bug report
+description: Something is wrong with the store, the query engine, or the CLI
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. A GranuleDB bug is usually either a **format** problem
+        (the file is damaged or misread) or a **query** problem (something parses or
+        evaluates differently than `docs/QUERY.md` says). Knowing which one saves a round trip.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: One paragraph. The command and the output you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: The smallest sequence of commands that shows the problem.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - storage / file format
+        - query engine
+        - CLI
+        - TUI
+        - HTTP sidecar
+        - terminal rendering
+        - packaging / install
+        - documentation
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Output of `granule version` and `python --version`, plus the OS.
+      render: shell
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I am on the latest release or `main`.
+          required: true

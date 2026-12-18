@@ -1,0 +1,129 @@
+[build-system]
+# ``setuptools>=77`` is required for the PEP 639 ``license = "MIT"`` SPDX form below;
+# with an older setuptools the metadata is rejected outright.
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "granuledb"
+version = "0.1.0"
+description = "A single-file, zero-dependency embedded time-series database with Gorilla compression"
+readme = "README.md"
+requires-python = ">=3.9"
+# PEP 639: an SPDX expression, not the deprecated ``{ text = "MIT" }`` table. The
+# ``License :: OSI Approved :: MIT License`` classifier is gone for the same reason --
+# setuptools warns that classifiers are superseded by the SPDX field.
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "GranuleDB contributors" }]
+keywords = ["time-series", "database", "embedded", "gorilla", "observability", "metrics", "stdlib"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Database",
+  "Topic :: System :: Monitoring",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# ``mypy`` is in ``dev`` because CI runs ``python -m mypy`` right after
+# ``pip install -e ".[dev]"``; leaving it out makes the type-check job fail on a
+# clean runner for the wrong reason (no such module), not for a real type error.
+dev = [
+  "pytest>=7",
+  "pytest-cov>=4",
+  "ruff>=0.5",
+  "mypy>=1.8",
+  "build>=1.0",
+]
+
+[project.scripts]
+granule = "granuledb.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/woaibiancheng111/granuledb"
+Repository = "https://github.com/woaibiancheng111/granuledb"
+Issues = "https://github.com/woaibiancheng111/granuledb/issues"
+Changelog = "https://github.com/woaibiancheng111/granuledb/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+zip-safe = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["granuledb*"]
+
+[tool.setuptools.package-data]
+granuledb = ["py.typed"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["granuledb"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+  "pragma: no cover",
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+  "if __name__ == .__main__.:",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# A deliberately narrow set: correctness and clarity, not style churn.  The `UP` family is
+# left out on purpose -- the code is written to be *readable on Python 3.9*, and rewriting
+# `typing.List` to `list` in a 3.9 floor project trades reader familiarity for a modernity
+# the package cannot use anyway.  `PTH` is out for the same reason: `os.path` is clearer
+# than `pathlib` for byte-level file handles.
+select = ["E", "F", "W", "I", "N", "B", "C4", "SIM", "RET", "ARG", "RUF100"]
+ignore = [
+  "E501",   # line length is enforced by `ruff format`, not by the linter
+  "B008",   # function calls in argument defaults are how `field(default_factory=...)` works
+  "RET504", # an intermediate variable before `return` is often the readable choice
+  "N806", "N803", "N802",  # scipy-style names in benchmark code are intentional
+  "SIM108",  # a ternary is not always clearer than an if/else
+  "SIM105",  # an explicit try/except/pass documents exactly which syscalls may fail
+  "SIM110",  # a plain loop reads better than `all(...)` for label matching
+  "N818",    # `_ParserExit` and `_Verified` are private control-flow sentinels, not errors
+  "ARG001", "ARG002",  # parser- and protocol-shaped signatures keep parameters by contract
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ARG001", "ARG002", "ARG005"]
+
+[tool.mypy]
+# ``3.10``, not the package floor of 3.9: mypy 2.x dropped analysis support for 3.9
+# and refuses the value outright.  The 3.9 syntax floor is still enforced, by the
+# ``Python version floor`` job in CI that AST-parses every module for ``match``
+# statements and PEP 604 unions.
+python_version = "3.10"
+strict = true
+files = ["src/granuledb"]
+warn_unreachable = true
+warn_unused_ignores = true
+show_error_codes = true
+pretty = true
+disallow_any_generics = true
+no_implicit_reexport = true

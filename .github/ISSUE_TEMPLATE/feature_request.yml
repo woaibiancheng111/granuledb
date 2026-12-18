@@ -1,0 +1,41 @@
+name: Feature request
+description: Propose a new capability, or argue that a restriction should be lifted
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the "What is out of scope" section of `CONTRIBUTING.md` first: GranuleDB is
+        one file on one machine, with zero runtime dependencies. Requests that keep it
+        that way are much likelier to land.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that you cannot do today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What should happen? Include exact syntax for anything query- or CLI-shaped.
+    validations:
+      required: true
+  - type: textarea
+    id: cost
+    attributes:
+      label: Cost you are willing to impose
+      description: |
+        Which of these does it change? Extra bytes per point, a new module, a new record
+        type, a new query surface, a new dependency (almost certainly "no").
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Including "use Prometheus / SQLite / DuckDB" if that is the honest answer.
+    validations:
+      required: false

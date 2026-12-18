@@ -1,0 +1,72 @@
+# Throwaway artefacts for the GranuleDB repository.
+#
+# Kept out of git: coverage data, caches, build output, local stores and the benchmark
+# result files.  Generated on demand by the `make` targets.
+#
+# Note: this file is read by git, whose syntax only has `#` comments -- a Python-style
+# triple-quoted header is a *pattern* to git, not a comment, so it must not appear here.
+
+# --- Python -----------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- virtual environments ---------------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# --- test / coverage --------------------------------------------------------------------
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.pytest_cache/
+.tox/
+.nox/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.benchmarks/
+
+# --- GranuleDB data ---------------------------------------------------------------------
+*.granule
+*.granule-compact
+*.granule-lock
+*.granuledb
+demo-store/
+
+# --- editors / OS -----------------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- misc -------------------------------------------------------------------------------
+*.log
+*.tmp
+.env
+docs/_build/
