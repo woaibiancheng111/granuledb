@@ -9,7 +9,7 @@ Facebook built for in-memory monitoring — implemented in ~7 000 lines of plain
 across 16 modules you can finish reading.
 
 [![CI](https://github.com/woaibiancheng111/granuledb/actions/workflows/ci.yml/badge.svg)](https://github.com/woaibiancheng111/granuledb/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/badge/python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://github.com/woaibiancheng111/granuledb)
+[![Python](https://img.shields.io/badge/python-3.9%20%7C%203.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://github.com/woaibiancheng111/granuledb)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](pyproject.toml)
 [![Format v1](https://img.shields.io/badge/format-v1-informational.svg)](docs/FORMAT.md)
@@ -19,7 +19,7 @@ across 16 modules you can finish reading.
 ---
 
 ```bash
-$ pip install granuledb          # or: pip install -e ".[dev]" from a clone
+$ pip install git+https://github.com/woaibiancheng111/granuledb
 $ granule init metrics.granule
 $ granule write metrics.granule --series cpu --label host=web1 --point 1700000000=41.2
 $ granule chart metrics.granule 'rate(cpu{host="web1"}[5m])'
@@ -57,17 +57,24 @@ Prometheus. If you need a **store** — durable, compact, queryable, inspectable
 
 ## Install
 
+There is no PyPI release yet, so install straight from the repository:
+
 ```bash
-pip install granuledb
+pip install git+https://github.com/woaibiancheng111/granuledb
 ```
 
-Python 3.9+. No compiler, no wheels, no build step — it is 16 modules of text.
+Python 3.9+. No compiler, no wheels, no build step — it is 16 modules of text. The install
+pulls nothing but the package itself.
 
-From source:
+From a clone:
 
 ```bash
 git clone https://github.com/woaibiancheng111/granuledb.git
 cd granuledb
+python -m pip install -e .
+granule version
+
+# the development extras add pytest, ruff and mypy
 python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
