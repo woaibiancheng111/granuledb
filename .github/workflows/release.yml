@@ -57,7 +57,7 @@ jobs:
           /tmp/isolated/bin/granule version
           /tmp/isolated/bin/python -c "import granuledb, sys; print(granuledb.__version__, sys.version)"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
