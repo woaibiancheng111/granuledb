@@ -87,13 +87,21 @@ wrote 2 points to cpu{host="web-1"}
 A line may also be one object carrying `{"batch": [ ...records... ]}`. `labels` may be
 `null` or omitted. `ts` may be an integer or any timestamp string; `value` may be a
 number or a numeric string. Blank lines are skipped. Bad lines are counted, reported on
-stderr with their line number, and do not abort the good ones:
+stderr with their line number, and do not abort the good ones. The success line goes to
+stdout, the per-line diagnostics and the tally to stderr. The two streams are separate, so
+which one you see first depends on buffering — here they are shown separately:
 
 ```
-$ granule write db.granule --stdin < points.jsonl
-wrote 1,204 points to 3 series
-2 row(s) rejected, 1,204 accepted
+$ granule write db.granule --stdin < points.jsonl     # stdout
+wrote 1.2k points to 3 series
+
+$ granule write db.granule --stdin < points.jsonl     # stderr
+granule: line 1205: invalid JSON (Expecting property name enclosed in double quotes)
+granule: line 1206: missing or empty 'series'
+granule: 2 row(s) rejected, 1204 accepted
 ```
+
+Counts go through `human_si`, so four-digit totals render as `1.2k`.
 
 If nothing at all survives validation, exit code is `2` and nothing is written.
 
@@ -128,12 +136,18 @@ $ granule import db.granule cpu.csv --label-cols host
 imported 2 rows (2 points, 1 series)
 ```
 
-Rejections are per row and do not stop the import; the first five are echoed with their
-line number, then only the count:
+Rejections are per row and do not stop the import. The success line is on stdout; on
+stderr the first five rejected rows are echoed with their line number, then only the
+tally:
 
 ```
+$ granule import db.granule cpu.csv                   # stdout
 imported 998 rows (998 points, 1 series)
-2 row(s) rejected
+
+$ granule import db.granule cpu.csv                   # stderr
+granule: line 1000: cannot parse timestamp 'bogus'
+granule: line 1001: invalid number 'notanumber'
+granule: 2 row(s) rejected
 ```
 
 Zero successful rows exits `2` with `nothing imported from ...`.
@@ -445,7 +459,7 @@ $ granule query db.granule cpu --start 2024-01-02T03:04:05.123456789Z --end 2024
 | otherwise | nanoseconds |
 
 Because the ceiling is inclusive, the last usable seconds-scale literal is `9223372036`
-(`9223372036000000000` ns fits int64; `1e10` seconds would be `1e19` ns and is rejected).
+(`9223372036000000000` ns fits int64; the next second, `9223372037`, would overflow).
 
 Float seconds are accepted too (`1700000000.5`).
 
