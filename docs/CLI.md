@@ -301,27 +301,28 @@ db.granule  ok  1.0ms
 A corrupted store swaps the verdict and lists what it found:
 
 ```
-db.granule  CORRUPT  0.1ms
-╭─────────┬───────────╮
-│ FIELD   │ VALUE     │
-├─────────┼───────────┤
-│ records │ 3         │
-│ series  │ 1         │
-│ blocks  │ 0         │
-│ points  │ 0         │
-│ wasted  │ 241 B     │
-╰─────────┴───────────╯
-  error: checksum mismatch at offset 157: stored 0x4FB89A34, computed 0xB9DA6542
+$ granule verify bad.granule
+bad.granule  CORRUPT  1.0ms
+╭─────────┬───────╮
+│ FIELD   │ VALUE │
+├─────────┼───────┤
+│ records │ 6     │
+│ series  │ 2     │
+│ blocks  │ 2     │
+│ points  │ 480   │
+│ wasted  │ 38 B  │
+╰─────────┴───────╯
+  error: checksum mismatch at offset 3822: stored 0x3BECFBC1, computed 0xBD60BF58
 ```
 
 `errors` (red) and `repairs` (yellow) are also in the `--json` document, which returns
 the same exit code:
 
 ```json
-{"ok": false, "header_ok": true, "record_count": 3, "series_count": 1,
- "block_count": 0, "points": 0, "wasted_bytes": 241,
- "errors": ["checksum mismatch at offset 157: ..."], "repairs": [],
- "duration_ms": 0.059}
+{"ok": false, "header_ok": true, "record_count": 6, "series_count": 2,
+ "block_count": 2, "points": 480, "wasted_bytes": 38,
+ "errors": ["checksum mismatch at offset 3822: stored 0x3BECFBC1, computed 0xBD60BF58"],
+ "repairs": [], "duration_ms": 1.0014}
 ```
 
 ## `granule compact PATH [--target PATH] [--json]`
@@ -333,19 +334,19 @@ left untouched: it is copied to a temporary sibling, that copy is compacted, and
 result is moved onto `--target`.
 
 ```
-$ granule compact demo.granule
-compacted demo.granule
+$ granule compact db-copy.granule
+compacted db-copy.granule
 ╭──────────┬─────────────╮
 │ FIELD    │ VALUE       │
 ├──────────┼─────────────┤
-│ before   │ 4 KiB       │
-│ after    │ 3.9 KiB     │
-│ saved    │ 76 B (1.9%) │
+│ before   │ 3.8 KiB     │
+│ after    │ 3.7 KiB     │
+│ saved    │ 38 B (1.0%) │
 │ series   │ 2           │
 │ blocks   │ 2           │
 │ points   │ 480         │
-│ records  │ 8 -> 6      │
-│ duration │ 15.1ms      │
+│ records  │ 7 -> 6      │
+│ duration │ 8.3ms       │
 ╰──────────┴─────────────╯
 ```
 
@@ -359,16 +360,16 @@ Braille plot of the first matching series. `--width` is clamped to `8..400` (def
 `bars`. Empty range prints `no data for <expr>` and exits `0`.
 
 ```
-$ granule chart demo.granule cpu --width 48 --height 8
+$ granule chart db.granule cpu --start 2024-01-02T03:04:05Z --end 2024-01-02T04:04:05Z --step 1m --width 48 --height 8
 cpu{host="web-1"}
-      17│⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⠀⣠⠀⢠⡆⢠⠎
- 14.3667│⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡀⠀⡄⠀⣴⠀⡴⡇⡴⢹⣰⠛⣤⠋⣧⠋⠀
- 11.7333│⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⠀⢠⠀⢠⡆⢠⢾⢀⡞⣇⡜⣇⡜⢹⡼⠁⡷⠃⠸⠃⠀⠃⠀⠉⠀⠀
-     9.1│⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡀⠀⡄⠀⣴⠀⡴⡇⣰⢻⣠⠛⣤⠋⣧⠏⢸⠞⠀⠟⠀⠛⠀⠈⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
- 6.46667│⠀⠀⣀⠀⢠⠀⢠⡆⢠⢾⢀⡞⣇⡜⣇⡜⢹⡼⠁⡷⠃⠸⠃⠀⠃⠀⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
- 3.83333│⠀⣠⢻⣠⠛⣤⠏⣇⠞⢸⠞⠀⠟⠀⠛⠀⠈⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
-     1.2│⡰⠃⠸⠃⠀⠋⠀⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
-         0                                            500
+   13.25│⠀⡇⠀⠀⣇⠀⠀⣇⠀⠀⢸⠀⠀⢸⠀⠀⢸⡀⠀⠀⡇⠀⠀⣇⠀⠀⣇⠀⠀⢸⠀⠀⢸⠀⠀⢸⡀⠀⠀⡇⠀⠀⣇⠀⠀⣇⠀⠀
+  11.375│⢀⢷⠀⢀⠿⡀⠀⡿⡀⠀⡸⡆⠀⡸⡆⠀⢸⢇⠀⢀⢷⠀⢀⠿⡀⠀⡿⡀⠀⡸⡆⠀⡸⡆⠀⢸⢇⠀⢀⢷⠀⢀⠿⡀⠀⡿⡀⠀
+     9.5│⢸⢸⠀⢸⠀⡇⠀⡇⡇⠀⡇⡇⠀⡇⡇⠀⢸⢸⠀⢸⢸⠀⢸⠀⡇⠀⡇⡇⠀⡇⡇⠀⡇⡇⠀⢸⢸⠀⢸⢸⠀⢸⠀⡇⠀⡇⡇⠀
+   7.625│⢸⠀⡇⢸⠀⢣⢠⠃⢣⠀⡇⢸⠀⡇⢸⠀⡜⠘⡄⢸⠀⡇⢸⠀⢣⢠⠃⢣⠀⡇⢸⠀⡇⢸⠀⡜⠘⡄⢸⠀⡇⢸⠀⢣⢠⠃⢣⠀
+    5.75│⢸⠀⢸⢸⠀⢸⢸⠀⢸⠀⡇⠀⡇⡇⠀⡇⡇⠀⡇⢸⠀⢸⢸⠀⢸⢸⠀⢸⠀⡇⠀⡇⡇⠀⡇⡇⠀⡇⢸⠀⢸⢸⠀⢸⢸⠀⢸⠀
+   3.875│⡎⠀⠸⡎⠀⠈⣾⠀⠈⣶⠁⠀⢷⠁⠀⢱⡇⠀⢱⡎⠀⠸⡎⠀⠈⣾⠀⠈⣶⠁⠀⢷⠁⠀⢱⡇⠀⢱⡎⠀⠸⡎⠀⠈⣾⠀⠀⡇
+       2│⡇⠀⠀⡇⠀⠀⢹⠀⠀⢹⠀⠀⢸⠀⠀⠈⡇⠀⠈⡇⠀⠀⡇⠀⠀⢹⠀⠀⢹⠀⠀⢸⠀⠀⠈⡇⠀⠈⡇⠀⠀⡇⠀⠀⢹⠀⠀⠘
+         0                                             60
 ```
 
 ## `granule tail PATH EXPR [--interval DUR] [--count N]`
@@ -385,11 +386,12 @@ lookback window at that instant. A store that has not received a new point there
 still prints one line per poll, with the value repeated and a fresh timestamp.
 
 ```
-$ granule tail db.granule cpu --interval 500ms
-2024-01-02T03:04:20Z  cpu{host="web-1"}  2
-2024-01-02T03:04:35Z  cpu{host="web-1"}  2.4
-^C
+$ granule tail live.granule cpu --interval 200ms --count 2
+2026-12-18T15:13:50.0416546Z  cpu{host="web-1"}  3.6
+2026-12-18T15:13:50.2422999Z  cpu{host="web-1"}  3.6
 ```
+
+Two polls of an idle store: the value repeats, the timestamp advances.
 
 `Ctrl-C` returns `0`. `--count N` stops after `N` polls, which makes the command testable
 and scriptable; `--count 0` prints nothing and returns immediately. A non-positive
@@ -442,6 +444,9 @@ $ granule query db.granule cpu --start 2024-01-02T03:04:05.123456789Z --end 2024
 | `<= 1e16` | microseconds |
 | otherwise | nanoseconds |
 
+Because the ceiling is inclusive, the last usable seconds-scale literal is `9223372036`
+(`9223372036000000000` ns fits int64; `1e10` seconds would be `1e19` ns and is rejected).
+
 Float seconds are accepted too (`1700000000.5`).
 
 **Relative.** Exactly three forms: `now`, `now±DUR`, `±DUR`. `now` is injectable through
@@ -470,17 +475,17 @@ $ granule write db.granule --series neg --point=-1700000000=1.5
 `--start now-15m` needs no `=` because it does not begin with `-`.
 
 **Out-of-range values are rejected, not wrapped.** A 64-bit signed nanosecond range
-cannot hold every magnitude the heuristic accepts: `parse_time("10000000000001")` would be
-a microsecond-scale literal that overflows int64 nanoseconds, and it is refused rather
-than silently truncated:
+cannot hold every magnitude the heuristic accepts: `10000000000000` sits at the
+millisecond ceiling, so it would be scaled to `1e19` ns, and it is refused rather than
+silently truncated:
 
 ```
-granule: timestamp '10000000000001' is outside the 64-bit nanosecond range
+granule: timestamp '10000000000000' is outside the 64-bit nanosecond range
 ```
 
-The same applies to `parse_time("9223372037")` (past the seconds ceiling), to any ISO
-literal outside `1677-09-21 .. 2262-04-11`, and to relative offsets whose result lands
-outside the range. Exit code `2`.
+The same applies to `parse_time("9223372037")` (one past the seconds ceiling), to any ISO
+literal outside `1677-09-21T00:12:44Z .. 2262-04-11T23:47:16Z`, and to relative offsets
+whose result lands outside the range. Exit code `2`.
 
 **Duration literals** (`--step`, `--interval`) take `ms`, `s`, `m`, `h`, `d`, `w` and may
 compound: `1h30m20s`, `250ms`, `2w`. No months. Zero, negative, and unknown units are
@@ -512,7 +517,7 @@ and writes the same `granule: ...` lines to `sys.stderr`. This makes it safe to 
 ```python
 from granuledb.cli import main
 
-code = main(["stats", "demo.granule", "--json"])
+code = main(["stats", "db.granule", "--json"])
 ```
 
 The only `SystemExit` in the package is the `if __name__ == "__main__":` guard.

@@ -9,6 +9,10 @@ on:
         description: "Build and inspect the artifacts without publishing"
         type: boolean
         default: true
+      publish_pypi:
+        description: "Also upload to PyPI (needs a trusted publisher configured on pypi.org)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,7 +86,11 @@ jobs:
   publish-pypi:
     name: Publish to PyPI
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    # Deliberately not tied to a tag push. Uploading needs a trusted publisher registered on
+    # pypi.org for this repository, which is a manual one-time step; a tag alone must not
+    # turn a release red just because that registration is missing. A tag push builds the
+    # artifacts and attaches them to the GitHub release, which is the part that always works.
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_pypi
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
